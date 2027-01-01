@@ -1,0 +1,62 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if customer else 'New' }} customer - QuoteInvoice{% endblock %}
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-8">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h1 class="h3 mb-0">{{ 'Edit customer' if customer else 'New customer' }}</h1>
+      <a class="btn btn-outline-secondary" href="{{ url_for('main.customers') }}">Back</a>
+    </div>
+    <div class="card">
+      <div class="card-body">
+        <form method="post">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label">Name *</label>
+              <input class="form-control" name="name" required value="{{ customer.name if customer else '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Company</label>
+              <input class="form-control" name="company" value="{{ customer.company or '' if customer else '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Email</label>
+              <input class="form-control" type="email" name="email" value="{{ customer.email or '' if customer else '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Phone</label>
+              <input class="form-control" name="phone" value="{{ customer.phone or '' if customer else '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Tax ID / VAT No.</label>
+              <input class="form-control" name="tax_id" value="{{ customer.tax_id or '' if customer else '' }}">
+            </div>
+            <div class="col-md-6">
+              <label class="form-label">Assigned sales person</label>
+              <select class="form-select" name="sales_person_id">
+                <option value="">-- None --</option>
+                {% for sp in sales_people %}
+                <option value="{{ sp.id }}" {% if customer and customer.sales_person_id == sp.id %}selected{% endif %}>{{ sp.name }}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Default sales person for this client account.</div>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Address</label>
+              <textarea class="form-control" name="address" rows="2">{{ customer.address or '' if customer else '' }}</textarea>
+            </div>
+            <div class="col-12">
+              <label class="form-label">Notes</label>
+              <textarea class="form-control" name="notes" rows="2">{{ customer.notes or '' if customer else '' }}</textarea>
+            </div>
+          </div>
+          <div class="mt-4 d-flex gap-2">
+            <button class="btn btn-primary" type="submit">Save customer</button>
+            <a class="btn btn-outline-secondary" href="{{ url_for('main.customers') }}">Cancel</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

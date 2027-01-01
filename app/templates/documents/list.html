@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Documents - QuoteInvoice{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h3 mb-1">Documents</h1>
+    <p class="text-muted mb-0">Quotations, invoices, receipts and delivery notes.</p>
+  </div>
+  <div class="btn-group">
+    <a class="btn btn-primary" href="{{ url_for('main.document_new', doc_type='invoice') }}">New invoice</a>
+    <button type="button" class="btn btn-primary dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown"></button>
+    <ul class="dropdown-menu dropdown-menu-end">
+      <li><a class="dropdown-item" href="{{ url_for('main.document_new', doc_type='quotation') }}">New quotation</a></li>
+      <li><a class="dropdown-item" href="{{ url_for('main.document_new', doc_type='invoice') }}">New invoice</a></li>
+      <li><a class="dropdown-item" href="{{ url_for('main.document_new', doc_type='receipt') }}">New receipt</a></li>
+      <li><a class="dropdown-item" href="{{ url_for('main.document_new', doc_type='delivery_note') }}">New delivery note</a></li>
+    </ul>
+  </div>
+</div>
+
+<form class="row g-2 mb-3" method="get">
+  <div class="col-md-3">
+    <input class="form-control" name="q" value="{{ q }}" placeholder="Search number or customer...">
+  </div>
+  <div class="col-md-2">
+    <select class="form-select" name="type">
+      <option value="">All types</option>
+      <option value="quotation" {% if doc_type=='quotation' %}selected{% endif %}>Quotation</option>
+      <option value="invoice" {% if doc_type=='invoice' %}selected{% endif %}>Invoice</option>
+      <option value="receipt" {% if doc_type=='receipt' %}selected{% endif %}>Receipt</option>
+      <option value="delivery_note" {% if doc_type=='delivery_note' %}selected{% endif %}>Delivery note</option>
+    </select>
+  </div>
+  <div class="col-md-2">
+    <select class="form-select" name="status">
+      <option value="">Any status</option>
+      <option value="draft" {% if status=='draft' %}selected{% endif %}>Draft</option>
+      <option value="issued" {% if status=='issued' %}selected{% endif %}>Issued</option>
+    </select>
+  </div>
+  <div class="col-md-2">
+    <select class="form-select" name="payment_status">
+      <option value="">Any payment</option>
+      <option value="unpaid" {% if payment_status=='unpaid' %}selected{% endif %}>Unpaid</option>
+      <option value="partial" {% if payment_status=='partial' %}selected{% endif %}>Partially paid</option>
+      <option value="paid" {% if payment_status=='paid' %}selected{% endif %}>Paid</option>
+    </select>
+  </div>
+  <div class="col-md-3">
+    <button class="btn btn-outline-secondary" type="submit">Filter</button>
+    <a class="btn btn-outline-link" href="{{ url_for('main.documents') }}">Clear</a>
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Number</th><th>Type</th><th>Customer</th><th>Date</th><th class="text-end">Total</th><th>Status</th><th>Payment</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in documents %}
+        <tr>
+          <td class="fw-semibold"><a href="{{ url_for('main.document_view', document_id=d.id) }}">{{ d.number }}</a></td>
+          <td>{{ d.doc_type_label }}</td>
+          <td>{{ d.customer.display_name if d.customer else '-' }}</td>
+          <td>{{ d.issue_date|datefmt }}</td>
+          <td class="text-end">{{ d.total|money(d.currency) }}</td>
+          <td><span class="badge text-bg-light border text-capitalize">{{ d.status }}</span></td>
+          <td>
+            {% if d.doc_type in ['invoice','receipt'] %}
+              <span class="badge status-{{ d.payment_status }}">{{ d.payment_status }}</span>
+            {% else %}
+              <span class="text-muted">-</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.document_pdf', document_id=d.id) }}">PDF</a>
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('main.document_edit', document_id=d.id) }}">Edit</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No documents found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

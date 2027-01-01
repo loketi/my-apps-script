@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.env
+.env.*
+
+# App data
+/data/
+instance/
+*.sqlite
+*.db
+uploads/
+
+# OS/editor
+.DS_Store
+.vscode/
+.idea/
+
+# Aider
+.aider*
+
+# Node (if any)
+node_modules/
+virtualenv/

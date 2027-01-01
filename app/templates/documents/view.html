@@ -1,0 +1,283 @@
+{% extends "base.html" %}
+{% block title %}{{ doc.number }} - QuoteInvoice{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-start mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ doc.doc_type_label }} {{ doc.number }}</h1>
+    <div class="text-muted">
+      {{ doc.issue_date|datefmt }}{% if doc.due_date %} · Due {{ doc.due_date|datefmt }}{% endif %}
+      · <span class="text-capitalize">{{ doc.status }}</span>
+      {% if doc.doc_type in ['invoice','receipt'] %} · <span class="badge status-{{ doc.payment_status }}">{{ doc.payment_status }}</span>{% endif %}
+    </div>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a class="btn btn-outline-secondary" href="{{ url_for('main.document_pdf', document_id=doc.id) }}"><i class="bi bi-file-pdf"></i> Download PDF</a>
+    <a class="btn btn-outline-primary" href="{{ url_for('main.document_edit', document_id=doc.id) }}">Edit</a>
+    <form method="post" action="{{ url_for('main.document_duplicate', document_id=doc.id) }}">
+      <button class="btn btn-outline-secondary" type="submit">Duplicate</button>
+    </form>
+    <div class="btn-group">
+      <button class="btn btn-outline-secondary dropdown-toggle" data-bs-toggle="dropdown">Convert to</button>
+      <ul class="dropdown-menu dropdown-menu-end">
+        {% for t,label in [('quotation','Quotation'),('invoice','Invoice'),('receipt','Receipt'),('delivery_note','Delivery note')] %}
+          {% if t != doc.doc_type %}
+          <li>
+            <form method="post" action="{{ url_for('main.document_convert', document_id=doc.id, target_type=t) }}">
+              <button class="dropdown-item" type="submit">{{ label }}</button>
+            </form>
+          </li>
+          {% endif %}
+        {% endfor %}
+      </ul>
+    </div>
+    <form method="post" action="{{ url_for('main.document_delete', document_id=doc.id) }}" onsubmit="return confirm('Delete this document? This cannot be undone.');">
+      <button class="btn btn-outline-danger" type="submit">Delete</button>
+    </form>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-8">
+    <div class="card mb-4">
+      <div class="card-body">
+        <div class="row mb-3">
+          <div class="col-md-6">
+            <div class="text-muted small">Bill / Quote to</div>
+            {% if doc.customer %}
+              <div class="fw-semibold">{{ doc.customer.name }}</div>
+              {% if doc.customer.company %}<div>{{ doc.customer.company }}</div>{% endif %}
+              {% if doc.customer.email %}<div class="small">{{ doc.customer.email }}</div>{% endif %}
+              {% if doc.customer.phone %}<div class="small">{{ doc.customer.phone }}</div>{% endif %}
+              {% if doc.customer.address %}<div class="small" style="white-space:pre-line">{{ doc.customer.address }}</div>{% endif %}
+              {% if doc.customer.tax_id %}<div class="small">Tax ID: {{ doc.customer.tax_id }}</div>{% endif %}
+            {% else %}
+              <div class="text-muted">No customer selected</div>
+            {% endif %}
+          </div>
+          <div class="col-md-6 text-md-end">
+            <div class="text-muted small">Currency</div>
+            <div class="fw-semibold">{{ doc.currency }}</div>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="table table-sm align-middle">
+            <thead class="table-light">
+              <tr>
+                <th>Description</th>
+                <th class="text-end">Qty</th>
+                <th class="text-end">Unit price</th>
+                <th class="text-end">Discount</th>
+                <th class="text-end">Tax</th>
+                <th class="text-end">Line total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for l in doc.lines %}
+              <tr>
+                <td>{{ l.description }}</td>
+                <td class="text-end">{{ ('%.3f'|format(l.quantity)).rstrip('0').rstrip('.') }}</td>
+                <td class="text-end">{{ l.unit_price|money(doc.currency) }}</td>
+                <td class="text-end">
+                  {% if l.discount_percent and l.discount_percent > 0 %}{{ ('%.2f'|format(l.discount_percent)).rstrip('0').rstrip('.') }}%{% else %}-{% endif %}
+                </td>
+                <td class="text-end">
+                  {% if l.tax_enabled and l.tax_rate > 0 %}{{ ('%.2f'|format(l.tax_rate)).rstrip('0').rstrip('.') }}%{% else %}-{% endif %}
+                </td>
+                <td class="text-end">{{ l.line_total|money(doc.currency) }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="row justify-content-end">
+          <div class="col-md-6">
+            <table class="table table-sm">
+              <tr><td class="text-muted">Subtotal</td><td class="text-end">{{ doc.subtotal|money(doc.currency) }}</td></tr>
+              <tr><td class="text-muted">Discount</td><td class="text-end">- {{ doc.discount_total|money(doc.currency) }}</td></tr>
+              <tr><td class="text-muted">Tax</td><td class="text-end">{{ doc.tax_total|money(doc.currency) }}</td></tr>
+              <tr class="fw-semibold fs-5"><td>Total</td><td class="text-end">{{ doc.total|money(doc.currency) }}</td></tr>
+              {% if doc.doc_type in ['invoice','receipt'] %}
+              <tr><td class="text-muted">Amount paid</td><td class="text-end">{{ doc.amount_paid|money(doc.currency) }}</td></tr>
+              <tr class="fw-semibold"><td>Balance due</td><td class="text-end">{{ doc.balance_due|money(doc.currency) }}</td></tr>
+              {% endif %}
+            </table>
+          </div>
+        </div>
+
+        {% if doc.doc_type in ['quotation', 'invoice'] %}
+        <div class="mt-3 border-top pt-3">
+          <div class="mb-3">
+            <div class="text-muted small fw-semibold">Amount in Words</div>
+            <div style="white-space:pre-line">{{ doc.amount_in_words or '-' }}</div>
+          </div>
+          <div class="mb-3">
+            <div class="text-muted small fw-semibold">Bank Details</div>
+            <div class="small">
+              <div><span class="text-muted">Bank Name:</span> {{ biz.bank_name or '-' }}</div>
+              <div><span class="text-muted">Bank Account Holder Name:</span> {{ biz.bank_account_name or '-' }}</div>
+              <div><span class="text-muted">Bank Account Number:</span> {{ biz.bank_account_number or '-' }}</div>
+              <div><span class="text-muted">SWIFT Code:</span> {{ biz.bank_swift_code or '-' }}</div>
+              <div><span class="text-muted">Bank Branch:</span> {{ biz.bank_branch or '-' }}</div>
+              <div><span class="text-muted">Bank Code:</span> {{ biz.bank_code or '-' }}</div>
+              <div><span class="text-muted">Branch Code:</span> {{ biz.bank_branch_code or '-' }}</div>
+            </div>
+          </div>
+          <div class="mb-0">
+            <div class="text-muted small fw-semibold">Name of Sales Person</div>
+            <div>{{ doc.sales_person or '-' }}</div>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if doc.notes %}
+        <div class="mt-3">
+          <div class="text-muted small">Notes</div>
+          <div style="white-space:pre-line">{{ doc.notes }}</div>
+        </div>
+        {% endif %}
+        {% if doc.terms %}
+        <div class="mt-3">
+          <div class="text-muted small">Terms</div>
+          <div style="white-space:pre-line">{{ doc.terms }}</div>
+        </div>
+        {% endif %}
+
+        {% if doc.doc_type == 'invoice' %}
+        <div class="mt-4 pt-3 border-top">
+          <div class="text-muted small">Prepared by</div>
+          <div>{{ doc.prepared_by or '-' }}</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-4">
+    <div class="card mb-4">
+      <div class="card-header bg-white fw-semibold">Paper trail</div>
+      <div class="card-body small">
+        {% if doc.source_quotation %}
+          <div class="mb-2"><span class="text-muted">Quotation:</span> <a href="{{ url_for('main.document_view', document_id=doc.source_quotation.id) }}">{{ doc.source_quotation.number }}</a></div>
+        {% endif %}
+        {% if doc.source_invoice %}
+          <div class="mb-2"><span class="text-muted">Invoice:</span> <a href="{{ url_for('main.document_view', document_id=doc.source_invoice.id) }}">{{ doc.source_invoice.number }}</a></div>
+        {% endif %}
+        {% if doc.doc_type == 'quotation' %}
+          <div class="mb-2">
+            <div class="text-muted">Linked invoices</div>
+            {% set ns = namespace(found=false) %}
+            {% for inv in doc.derived_invoices if inv.doc_type == 'invoice' %}
+              {% set ns.found = true %}
+              <div><a href="{{ url_for('main.document_view', document_id=inv.id) }}">{{ inv.number }}</a> <span class="text-muted">({{ inv.payment_status }})</span></div>
+            {% endfor %}
+            {% if not ns.found %}<div class="text-muted">None</div>{% endif %}
+          </div>
+          <div class="mb-2">
+            <div class="text-muted">Linked delivery notes</div>
+            {% set ns2 = namespace(found=false) %}
+            {% for dn in doc.derived_invoices if dn.doc_type == 'delivery_note' %}
+              {% set ns2.found = true %}
+              <div><a href="{{ url_for('main.document_view', document_id=dn.id) }}">{{ dn.number }}</a></div>
+            {% endfor %}
+            {% if not ns2.found %}<div class="text-muted">None</div>{% endif %}
+          </div>
+          <div class="d-grid gap-2 mt-3">
+            <form method="post" action="{{ url_for('main.document_convert', document_id=doc.id, target_type='invoice') }}">
+              <button class="btn btn-sm btn-outline-primary w-100" type="submit">Create linked invoice</button>
+            </form>
+            <form method="post" action="{{ url_for('main.document_convert', document_id=doc.id, target_type='delivery_note') }}">
+              <button class="btn btn-sm btn-outline-secondary w-100" type="submit">Create linked delivery note</button>
+            </form>
+          </div>
+        {% elif doc.doc_type == 'invoice' %}
+          <div class="mb-2">
+            <div class="text-muted">Linked delivery notes</div>
+            {% set ns = namespace(found=false) %}
+            {% for dn in doc.derived_delivery_notes if dn.doc_type == 'delivery_note' %}
+              {% set ns.found = true %}
+              <div><a href="{{ url_for('main.document_view', document_id=dn.id) }}">{{ dn.number }}</a></div>
+            {% endfor %}
+            {% if not ns.found %}<div class="text-muted">None</div>{% endif %}
+          </div>
+          <div class="d-grid gap-2 mt-3">
+            <form method="post" action="{{ url_for('main.document_convert', document_id=doc.id, target_type='delivery_note') }}">
+              <button class="btn btn-sm btn-outline-secondary w-100" type="submit">Create linked delivery note</button>
+            </form>
+          </div>
+        {% else %}
+          {% if not doc.source_quotation and not doc.source_invoice %}
+            <div class="text-muted">No linked documents.</div>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
+
+    {% if doc.doc_type in ['invoice','receipt'] %}
+    <div class="card mb-4">
+      <div class="card-header bg-white fw-semibold">Payments</div>
+      <div class="card-body">
+        <div class="mb-3 small">
+          <div class="d-flex justify-content-between"><span class="text-muted">Total</span><span>{{ doc.total|money(doc.currency) }}</span></div>
+          <div class="d-flex justify-content-between"><span class="text-muted">Paid</span><span>{{ doc.amount_paid|money(doc.currency) }}</span></div>
+          <div class="d-flex justify-content-between fw-semibold"><span>Balance</span><span>{{ doc.balance_due|money(doc.currency) }}</span></div>
+        </div>
+        <form method="post" action="{{ url_for('main.payment_add', document_id=doc.id) }}" class="row g-2 mb-3">
+          <div class="col-6">
+            <label class="form-label small">Date</label>
+            <input class="form-control form-control-sm" type="date" name="date" value="{{ now.strftime('%Y-%m-%d') }}">
+          </div>
+          <div class="col-6">
+            <label class="form-label small">Amount</label>
+            <input class="form-control form-control-sm" type="number" step="0.01" min="0.01" name="amount" required>
+          </div>
+          <div class="col-6">
+            <label class="form-label small">Method</label>
+            <input class="form-control form-control-sm" name="method" placeholder="Cash / M-Pesa / Bank">
+          </div>
+          <div class="col-6">
+            <label class="form-label small">Reference</label>
+            <input class="form-control form-control-sm" name="reference" placeholder="Ref">
+          </div>
+          <div class="col-12">
+            <button class="btn btn-sm btn-primary w-100" type="submit">Record payment</button>
+          </div>
+        </form>
+
+        {% for p in doc.payments %}
+        <div class="border rounded p-2 mb-2 small">
+          <div class="d-flex justify-content-between">
+            <span class="fw-semibold">{{ p.amount|money(doc.currency) }}</span>
+            <span class="text-muted">{{ p.date|datefmt }}</span>
+          </div>
+          <div class="text-muted">{{ p.method or 'Payment' }}{% if p.reference %} · {{ p.reference }}{% endif %}</div>
+          <form method="post" action="{{ url_for('main.payment_delete', document_id=doc.id, payment_id=p.id) }}" class="mt-1" onsubmit="return confirm('Remove this payment?');">
+            <button class="btn btn-link btn-sm text-danger p-0">Remove</button>
+          </form>
+        </div>
+        {% else %}
+        <div class="text-muted small">No payments recorded yet.</div>
+        {% endfor %}
+      </div>
+    </div>
+    {% else %}
+    <div class="card mb-4">
+      <div class="card-body text-muted small">
+        Payment tracking applies to invoices and receipts. Convert this document to an invoice to track payments.
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-header bg-white fw-semibold">Document info</div>
+      <div class="card-body small">
+        <div class="d-flex justify-content-between"><span class="text-muted">Type</span><span>{{ doc.doc_type_label }}</span></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Number</span><span>{{ doc.number }}</span></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Created</span><span>{{ doc.created_at|datefmt('%d %b %Y %H:%M') }}</span></div>
+        <div class="d-flex justify-content-between"><span class="text-muted">Updated</span><span>{{ doc.updated_at|datefmt('%d %b %Y %H:%M') }}</span></div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

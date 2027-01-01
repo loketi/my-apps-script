@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - QuoteInvoice{% endblock %}
+{% block top_brand %}
+{% if biz and biz.logo_path %}
+<div class="bg-white border-bottom">
+  <div class="container py-2">
+    <a href="{{ url_for('main.dashboard') }}" class="d-inline-block">
+      <img src="{{ url_for('main.uploaded_file', filename=biz.logo_path) }}" alt="{{ biz.name or 'Business' }} logo" class="app-brand-logo">
+    </a>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h1 class="h3 mb-1">Dashboard</h1>
+    <p class="text-muted mb-0">Overview of your documents and business activity.</p>
+  </div>
+  <div class="d-flex gap-2">
+    <a class="btn btn-outline-primary" href="{{ url_for('main.document_new', doc_type='quotation') }}"><i class="bi bi-file-earmark-plus"></i> New quotation</a>
+    <a class="btn btn-primary" href="{{ url_for('main.document_new', doc_type='invoice') }}"><i class="bi bi-receipt"></i> New invoice</a>
+  </div>
+</div>
+
+{% if current_user.plan == 'free' %}
+<div class="alert alert-light border d-flex justify-content-between align-items-center">
+  <div>
+    <strong>Free plan:</strong> {{ month_count }} / {{ limit }} documents created this month.
+    {% if month_count >= limit %}<span class="text-danger ms-1">Limit reached.</span>{% endif %}
+  </div>
+  <a class="btn btn-sm btn-outline-primary" href="{{ url_for('main.billing') }}">Upgrade</a>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card"><div class="card-body">
+      <div class="text-muted small">Invoices</div>
+      <div class="fs-3 fw-semibold">{{ stats.invoices }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card"><div class="card-body">
+      <div class="text-muted small">Quotations</div>
+      <div class="fs-3 fw-semibold">{{ stats.quotations }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card"><div class="card-body">
+      <div class="text-muted small">Unpaid / Partial</div>
+      <div class="fs-3 fw-semibold">{{ stats.unpaid }} <span class="text-muted fs-6">/ {{ stats.partial }}</span></div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card stat-card"><div class="card-body">
+      <div class="text-muted small">Customers</div>
+      <div class="fs-3 fw-semibold">{{ stats.customers }}</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header bg-white d-flex justify-content-between align-items-center">
+    <span class="fw-semibold">Recent documents</span>
+    <a href="{{ url_for('main.documents') }}" class="small">View all</a>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>Number</th>
+          <th>Type</th>
+          <th>Customer</th>
+          <th>Date</th>
+          <th class="text-end">Total</th>
+          <th>Payment</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in recent %}
+        <tr>
+          <td class="fw-semibold"><a href="{{ url_for('main.document_view', document_id=d.id) }}">{{ d.number }}</a></td>
+          <td>{{ d.doc_type_label }}</td>
+          <td>{{ d.customer.display_name if d.customer else '-' }}</td>
+          <td>{{ d.issue_date|datefmt }}</td>
+          <td class="text-end">{{ d.total|money(d.currency) }}</td>
+          <td>
+            {% if d.doc_type in ['invoice','receipt'] %}
+              <span class="badge status-{{ d.payment_status }}">{{ d.payment_status }}</span>
+            {% else %}
+              <span class="text-muted">-</span>
+            {% endif %}
+          </td>
+          <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('main.document_pdf', document_id=d.id) }}">PDF</a></td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No documents yet. Create your first quotation or invoice.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

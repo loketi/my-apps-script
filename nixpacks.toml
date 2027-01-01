@@ -1,0 +1,20 @@
+# Best-effort config for Nixpacks-based builders (Velixir builds from source).
+# WeasyPrint needs native Cairo/Pango libraries at runtime.
+# If PDF generation fails on Velixir, verify these packages are installed in the build image
+# or switch to ReportLab.
+
+[phases.setup]
+aptPkgs = [
+  "libcairo2",
+  "libpango-1.0-0",
+  "libpangocairo-1.0-0",
+  "libpangoft2-1.0-0",
+  "libgdk-pixbuf-2.0-0",
+  "libffi-dev",
+  "shared-mime-info",
+  "fonts-dejavu-core",
+  "fonts-liberation"
+]
+
+[start]
+cmd = "gunicorn --bind 0.0.0.0:${PORT:-8080} --workers 1 --threads 4 --timeout 120 run:app"

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Products & Services - QuoteInvoice{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h3 mb-1">Products & services</h1>
+    <p class="text-muted mb-0">Your catalogue for quick line-item selection.</p>
+  </div>
+  <a class="btn btn-primary" href="{{ url_for('main.item_new') }}"><i class="bi bi-plus-lg"></i> Add item</a>
+</div>
+
+<form class="row g-2 mb-3" method="get">
+  <div class="col-sm-8 col-md-5">
+    <input class="form-control" name="q" value="{{ q }}" placeholder="Search items...">
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-outline-secondary" type="submit">Search</button>
+    <a class="btn btn-outline-link" href="{{ url_for('main.items') }}">Clear</a>
+  </div>
+</form>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>Name</th><th>Type</th><th>Description</th><th class="text-end">Unit price</th><th>Taxable</th><th>Status</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for it in items %}
+        <tr>
+          <td class="fw-semibold">{{ it.name }}</td>
+          <td class="text-capitalize">{{ it.kind }}</td>
+          <td class="text-muted small">{{ (it.description or '-')[:60] }}{% if it.description and it.description|length > 60 %}...{% endif %}</td>
+          <td class="text-end">{{ it.unit_price|money(it.currency) }}</td>
+          <td>{{ 'Yes' if it.taxable else 'No' }}</td>
+          <td>{% if it.active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-primary" href="{{ url_for('main.item_edit', item_id=it.id) }}">Edit</a>
+            <form method="post" action="{{ url_for('main.item_delete', item_id=it.id) }}" class="d-inline" onsubmit="return confirm('Delete this item?');">
+              <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="7" class="text-center text-muted py-4">No items yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

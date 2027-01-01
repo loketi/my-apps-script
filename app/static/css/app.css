@@ -1,0 +1,28 @@
+body { background: #f6f7fb; }
+.stat-card { border: 0; box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.card { box-shadow: 0 1px 2px rgba(0,0,0,.04); }
+.navbar-brand { letter-spacing: .2px; }
+.app-brand-logo {
+  max-height: 56px;
+  width: auto;
+  max-width: 260px;
+  object-fit: contain;
+  display: block;
+}
+.table > :not(caption) > * > * { vertical-align: middle; }
+
+.badge.status-unpaid { background: #fde2e2; color: #991b1b; }
+.badge.status-partial { background: #fff3cd; color: #92400e; }
+.badge.status-paid { background: #d1f7e2; color: #166534; }
+.badge.status-na { background: #e9ecef; color: #6c757d; }
+
+#lineItemsBody td { vertical-align: middle; }
+#lineItemsBody .form-control-sm { min-width: 70px; }
+.line-total { font-variant-numeric: tabular-nums; white-space: nowrap; }
+#sumSubtotal, #sumDiscount, #sumTax, #sumTotal { font-variant-numeric: tabular-nums; }
+
+@media print {
+  nav, footer, .btn, .no-print { display: none !important; }
+  body { background: #fff; }
+  .card { box-shadow: none; border: 1px solid #ddd; }
+}

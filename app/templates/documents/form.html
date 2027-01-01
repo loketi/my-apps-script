@@ -1,0 +1,288 @@
+{% extends "base.html" %}
+{% set is_edit = doc is not none %}
+{% block title %}{{ 'Edit' if is_edit else 'New' }} {{ doc_type.replace('_',' ') }} - QuoteInvoice{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h3 mb-1">{{ 'Edit' if is_edit else 'New' }} {{ doc_type.replace('_',' ') }}</h1>
+    <p class="text-muted mb-0">{% if is_edit %}{{ doc.number }}{% else %}Number will be assigned automatically ({{ {'quotation': profile.quote_prefix, 'invoice': profile.invoice_prefix, 'receipt': profile.receipt_prefix, 'delivery_note': profile.delivery_prefix}[doc_type] }}...).{% endif %}</p>
+  </div>
+  <a class="btn btn-outline-secondary" href="{{ url_for('main.documents') }}">Back</a>
+</div>
+
+<form method="post" id="docForm">
+  <div class="row g-4">
+    <div class="col-lg-9">
+      <div class="card mb-4">
+        <div class="card-body">
+          <div class="row g-3">
+            <div class="col-md-5">
+              <label class="form-label">Customer</label>
+              <select class="form-select" name="customer_id" id="customerSelect">
+                <option value="">-- Select customer --</option>
+                {% for c in customers %}
+                {% set selected_cid = doc.customer_id if is_edit else (doc_defaults.customer_id if doc_defaults else None) %}
+                <option value="{{ c.id }}" data-sales-person-id="{{ c.sales_person_id or '' }}" {% if selected_cid == c.id %}selected{% endif %}>{{ c.display_name }}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text"><a href="{{ url_for('main.customer_new') }}" target="_blank">Add new customer</a> (opens new tab)</div>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">Sales person</label>
+              <select class="form-select" name="sales_person_id" id="salesPersonSelect">
+                <option value="">-- Select sales person --</option>
+                {% for sp in sales_people %}
+                {% set selected_sp = doc.sales_person_id if is_edit else (doc_defaults.sales_person_id if doc_defaults and doc_defaults.sales_person_id else None) %}
+                <option value="{{ sp.id }}" {% if selected_sp == sp.id %}selected{% endif %}>{{ sp.name }}</option>
+                {% endfor %}
+              </select>
+              <div class="form-text">Assigned from customer by default; you can change.</div>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label">Currency</label>
+              <select class="form-select" name="currency" id="currencySelect">
+                {% set cur = doc.currency if is_edit else (doc_defaults.currency if doc_defaults else profile.default_currency) %}
+                {% for c in currency_options %}
+                <option value="{{ c }}" {% if c == cur %}selected{% endif %}>{{ c }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-2">
+              <label class="form-label">Issue date</label>
+              <input class="form-control" type="date" name="issue_date" value="{{ (doc.issue_date.isoformat() if is_edit and doc.issue_date else (doc_defaults.issue_date if doc_defaults else '')) }}">
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">Due date</label>
+              <input class="form-control" type="date" name="due_date" value="{{ doc.due_date.isoformat() if is_edit and doc.due_date else '' }}">
+            </div>
+            <div class="col-md-2">
+              <label class="form-label">Status</label>
+              <select class="form-select" name="status">
+                {% set st = doc.status if is_edit else 'draft' %}
+                <option value="draft" {% if st=='draft' %}selected{% endif %}>Draft</option>
+                <option value="issued" {% if st=='issued' %}selected{% endif %}>Issued</option>
+              </select>
+            </div>
+
+            {% if doc_type == 'invoice' %}
+            <div class="col-md-4">
+              <label class="form-label">Link to quotation (LPO paper trail)</label>
+              <select class="form-select" name="source_quotation_id">
+                <option value="">-- No linked quotation --</option>
+                {% for q in quotations %}
+                {% set selected_q = doc.source_quotation_id if is_edit else (doc_defaults.source_quotation_id if doc_defaults else None) %}
+                <option value="{{ q.id }}" {% if selected_q == q.id %}selected{% endif %}>{{ q.number }} - {{ q.customer.display_name if q.customer else 'No customer' }} ({{ q.total|money(q.currency) }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% elif doc_type == 'delivery_note' %}
+            <div class="col-md-4">
+              <label class="form-label">Link to quotation</label>
+              <select class="form-select" name="source_quotation_id">
+                <option value="">-- No linked quotation --</option>
+                {% for q in quotations %}
+                {% set selected_q = doc.source_quotation_id if is_edit else (doc_defaults.source_quotation_id if doc_defaults else None) %}
+                <option value="{{ q.id }}" {% if selected_q == q.id %}selected{% endif %}>{{ q.number }} - {{ q.customer.display_name if q.customer else 'No customer' }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Link to invoice</label>
+              <select class="form-select" name="source_invoice_id">
+                <option value="">-- No linked invoice --</option>
+                {% for inv in invoices %}
+                {% set selected_inv = doc.source_invoice_id if is_edit else (doc_defaults.source_invoice_id if doc_defaults else None) %}
+                <option value="{{ inv.id }}" {% if selected_inv == inv.id %}selected{% endif %}>{{ inv.number }} - {{ inv.customer.display_name if inv.customer else 'No customer' }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="card mb-4">
+        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+          <span class="fw-semibold">Line items</span>
+          <div class="d-flex gap-2 align-items-center">
+            <select class="form-select form-select-sm" id="catalogPicker" style="min-width:260px">
+              <option value="">Add from catalogue...</option>
+              {% for it in items %}
+              <option value="{{ it.id }}" data-name="{{ it.name|e }}" data-desc="{{ (it.description or '')|e }}" data-price="{{ it.unit_price }}" data-taxable="{{ '1' if it.taxable else '0' }}">{{ it.name }} ({{ it.unit_price|money(it.currency) }})</option>
+              {% endfor %}
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-primary" id="addLineBtn"><i class="bi bi-plus-lg"></i> Add line</button>
+          </div>
+        </div>
+        <div class="table-responsive">
+          <table class="table align-middle mb-0" id="linesTable">
+            <thead class="table-light">
+              <tr>
+                <th style="width:34%">Description</th>
+                <th style="width:10%">Qty</th>
+                <th style="width:14%">Unit price</th>
+                <th style="width:10%">Disc %</th>
+                <th style="width:12%">Tax %</th>
+                <th style="width:8%">Tax?</th>
+                <th style="width:10%" class="text-end">Total</th>
+                <th style="width:2%"></th>
+              </tr>
+            </thead>
+            <tbody id="lineItemsBody">
+              {% set line_source = doc.lines if is_edit and doc.lines else (prefill_lines if prefill_lines else []) %}
+              {% if line_source %}
+                {% for l in line_source %}
+                <tr class="line-row">
+                  <td>
+                    <input type="hidden" name="line_item_id[]" value="{{ l.item_id or '' }}">
+                    <input class="form-control form-control-sm" name="line_description[]" value="{{ l.description }}" required>
+                  </td>
+                  <td><input class="form-control form-control-sm line-qty" type="number" step="0.001" min="0" name="line_quantity[]" value="{{ l.quantity }}"></td>
+                  <td><input class="form-control form-control-sm line-price" type="number" step="0.01" min="0" name="line_unit_price[]" value="{{ l.unit_price }}"></td>
+                  <td><input class="form-control form-control-sm line-disc" type="number" step="0.01" min="0" name="line_discount_percent[]" value="{{ l.discount_percent or 0 }}"></td>
+                  <td><input class="form-control form-control-sm line-tax-rate" type="number" step="0.0001" min="0" name="line_tax_rate[]" value="{{ l.tax_rate or 0 }}"></td>
+                  <td class="text-center">
+                    <input type="hidden" name="line_tax_enabled[]" value="{{ '1' if l.tax_enabled else '0' }}" class="tax-enabled-hidden">
+                    <input class="form-check-input line-tax-enabled" type="checkbox" {% if l.tax_enabled %}checked{% endif %}>
+                  </td>
+                  <td class="text-end"><span class="line-total">0.00</span></td>
+                  <td class="text-nowrap">
+                    <button type="button" class="btn btn-sm btn-link text-success add-line-below p-0 me-1" title="Add line below"><i class="bi bi-plus-lg"></i></button>
+                    <button type="button" class="btn btn-sm btn-link text-danger remove-line p-0" title="Remove line"><i class="bi bi-x-lg"></i></button>
+                  </td>
+                </tr>
+                {% endfor %}
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+        <div class="card-body border-top py-2">
+          <div class="d-flex gap-2 align-items-center small text-muted">
+            <span>Default tax:</span>
+            <select class="form-select form-select-sm" id="defaultTaxPicker" style="max-width:260px">
+              <option value="0">No tax</option>
+              {% for t in taxes %}
+              <option value="{{ t.rate }}" {% if default_tax and default_tax.id == t.id %}selected{% endif %}>{{ t.name }} ({{ t.rate }}%)</option>
+              {% endfor %}
+            </select>
+            <button type="button" class="btn btn-sm btn-outline-secondary" id="applyDefaultTaxBtn">Apply to all lines</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-4">
+        <div class="col-md-7">
+          <div class="card h-100">
+            <div class="card-body">
+              <div class="mb-3">
+                <label class="form-label">Notes</label>
+                <textarea class="form-control" name="notes" rows="3">{{ doc.notes if is_edit else (doc_defaults.notes if doc_defaults else '') }}</textarea>
+              </div>
+              <div class="mb-0">
+                <label class="form-label">Terms</label>
+                <textarea class="form-control" name="terms" rows="3">{{ doc.terms if is_edit else (doc_defaults.terms if doc_defaults else '') }}</textarea>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-md-5">
+          <div class="card h-100">
+            <div class="card-body">
+              <table class="table table-sm mb-2">
+                <tr><td class="text-muted">Subtotal</td><td class="text-end" id="sumSubtotal">0.00</td></tr>
+                <tr><td class="text-muted">Discount</td><td class="text-end" id="sumDiscount">0.00</td></tr>
+                <tr><td class="text-muted">Tax</td><td class="text-end" id="sumTax">0.00</td></tr>
+                <tr class="fw-semibold fs-5"><td>Total</td><td class="text-end" id="sumTotal">0.00</td></tr>
+              </table>
+
+              {% if doc_type in ['quotation', 'invoice'] %}
+              <div class="mt-3">
+                <label class="form-label fw-semibold">Amount in Words</label>
+                <textarea class="form-control" name="amount_in_words" id="amountInWords" rows="2" placeholder="Auto-filled from total (you can edit)">{{ doc.amount_in_words if is_edit else '' }}</textarea>
+                <div class="d-flex justify-content-between mt-1">
+                  <div class="form-text">Leave blank to auto-generate from total.</div>
+                  <button type="button" class="btn btn-sm btn-outline-secondary" id="regenAmountWordsBtn">Auto-generate</button>
+                </div>
+              </div>
+
+              <div class="mt-3 border rounded p-2 bg-light small">
+                <div class="fw-semibold mb-1">Bank Details</div>
+                <div class="text-muted">Shown on quotation/invoice (configure in Settings).</div>
+                <div class="mt-1">
+                  <div><span class="text-muted">Bank:</span> {{ profile.bank_name or '-' }}</div>
+                  <div><span class="text-muted">Account Name:</span> {{ profile.bank_account_name or '-' }}</div>
+                  <div><span class="text-muted">Account No:</span> {{ profile.bank_account_number or '-' }}</div>
+                  <div><span class="text-muted">SWIFT Code:</span> {{ profile.bank_swift_code or '-' }}</div>
+                  <div><span class="text-muted">Branch:</span> {{ profile.bank_branch or '-' }}</div>
+                  <div><span class="text-muted">Bank Code:</span> {{ profile.bank_code or '-' }}</div>
+                  <div><span class="text-muted">Branch Code:</span> {{ profile.bank_branch_code or '-' }}</div>
+                </div>
+                <a class="small" href="{{ url_for('main.settings') }}" target="_blank">Edit bank details</a>
+              </div>
+
+              <div class="mt-3">
+                <label class="form-label">Name of Sales Person (display)</label>
+                <input class="form-control" name="sales_person" value="{{ doc.sales_person if is_edit else '' }}" placeholder="Auto-filled from selected sales person">
+                <div class="form-text">This is auto-filled from the selected sales person; you can override if needed.</div>
+              </div>
+
+              <div class="mt-3">
+                <label class="form-label">Prepared by</label>
+                <input class="form-control" name="prepared_by" value="{{ doc.prepared_by if is_edit else '' }}" placeholder="e.g. Jane Doe">
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-3">
+      <div class="card">
+        <div class="card-body">
+          <div class="d-grid gap-2">
+            <button class="btn btn-primary" type="submit">Save document</button>
+            {% if is_edit %}
+            <a class="btn btn-outline-secondary" href="{{ url_for('main.document_view', document_id=doc.id) }}">Cancel</a>
+            {% else %}
+            <a class="btn btn-outline-secondary" href="{{ url_for('main.documents') }}">Cancel</a>
+            {% endif %}
+          </div>
+          <hr>
+          <p class="small text-muted mb-0">Totals are calculated automatically from line items. You can set a per-line discount % and a configurable tax %.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+
+<!-- Line item template -->
+<template id="lineRowTemplate">
+  <tr class="line-row">
+    <td>
+      <input type="hidden" name="line_item_id[]" value="">
+      <input class="form-control form-control-sm" name="line_description[]" placeholder="Description" required>
+    </td>
+    <td><input class="form-control form-control-sm line-qty" type="number" step="0.001" min="0" name="line_quantity[]" value="1"></td>
+    <td><input class="form-control form-control-sm line-price" type="number" step="0.01" min="0" name="line_unit_price[]" value="0.00"></td>
+    <td><input class="form-control form-control-sm line-disc" type="number" step="0.01" min="0" name="line_discount_percent[]" value="0"></td>
+    <td><input class="form-control form-control-sm line-tax-rate" type="number" step="0.0001" min="0" name="line_tax_rate[]" value="0"></td>
+    <td class="text-center">
+      <input type="hidden" name="line_tax_enabled[]" value="0" class="tax-enabled-hidden">
+      <input class="form-check-input line-tax-enabled" type="checkbox">
+    </td>
+    <td class="text-end"><span class="line-total">0.00</span></td>
+    <td class="text-nowrap">
+      <button type="button" class="btn btn-sm btn-link text-success add-line-below p-0 me-1" title="Add line below"><i class="bi bi-plus-lg"></i></button>
+      <button type="button" class="btn btn-sm btn-link text-danger remove-line p-0" title="Remove line"><i class="bi bi-x-lg"></i></button>
+    </td>
+  </tr>
+</template>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.DOC_DEFAULT_TAX_RATE = {{ (default_tax.rate if default_tax else 0) | string }};
+  window.DOC_CURRENCY = document.getElementById('currencySelect') ? document.getElementById('currencySelect').value : '';
+</script>
+{% endblock %}
