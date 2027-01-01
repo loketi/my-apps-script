@@ -25,3 +25,6 @@ uploads/
 # Node (if any)
 node_modules/
 virtualenv/
+
+# Aider Studio (auto-added)
+REPO_MAP.md

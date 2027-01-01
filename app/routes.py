@@ -939,31 +939,17 @@ def document_pdf(document_id):
         abort(404)
     profile = get_or_create_profile()
 
-    # Embed images as base64 for reliable WeasyPrint rendering.
-    import base64, mimetypes
-    def to_data_uri(path):
-        if path and os.path.exists(path):
-            mime = mimetypes.guess_type(path)[0] or "image/png"
-            with open(path, "rb") as f:
-                return f"data:{mime};base64," + base64.b64encode(f.read()).decode("ascii")
-        return None
-
-    header_image_data_uri = to_data_uri(upload_disk_path(profile.header_image_path))
-    footer_image_data_uri = to_data_uri(upload_disk_path(profile.footer_image_path))
-
-    html = render_template(
-        "documents/pdf.html",
-        doc=doc,
-        profile=profile,
-        header_image_data_uri=header_image_data_uri,
-        footer_image_data_uri=footer_image_data_uri,
-    )
     try:
-        from weasyprint import HTML
-        pdf_bytes = HTML(string=html, base_url=request.url_root).write_pdf()
+        from .pdf import build_document_pdf
+        pdf_bytes = build_document_pdf(
+            doc,
+            profile,
+            header_image_path=upload_disk_path(profile.header_image_path),
+            footer_image_path=upload_disk_path(profile.footer_image_path),
+        )
     except Exception as e:
         current_app.logger.exception("PDF generation failed")
-        flash(f"PDF generation failed: {e}. If hosting on Velixir, confirm WeasyPrint system dependencies are available (Cairo/Pango).", "danger")
+        flash(f"PDF generation failed: {e}", "danger")
         return redirect(url_for("main.document_view", document_id=doc.id))
 
     from io import BytesIO

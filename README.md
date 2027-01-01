@@ -10,7 +10,7 @@ A simple hosted web app for small businesses to create branded quotations, invoi
 - Automatic line totals, subtotal, discount, tax, and grand total
 - Configurable taxes (name/rate/default/active), no single hardcoded rate
 - Automatic document numbering per document type
-- PDF generation (WeasyPrint HTML/CSS templates)
+- PDF generation (ReportLab templates: classic, modern, minimal)
 - Payment tracking for invoices/receipts: unpaid / partially paid / paid
 - Document history + filters + duplicate/convert
 - Currency options: KES, UGX, TZS, USD, GBP, EUR
@@ -20,7 +20,7 @@ A simple hosted web app for small businesses to create branded quotations, invoi
 - Python + Flask
 - SQLite (SQLAlchemy)
 - Jinja2 + Bootstrap 5
-- WeasyPrint (HTML -> PDF)
+- ReportLab (PDF generation, pure Python, no native system libraries required)
 - Gunicorn for production
 
 ## Run locally
@@ -61,13 +61,8 @@ On first run:
 - If it's running in the foreground terminal: press `Ctrl+C`.
 - If you started it in the background, stop that process (for example, find its PID with `ps`/`pgrep` and run `kill <PID>`).
 
-## WeasyPrint system dependencies
-WeasyPrint requires native libraries (Cairo/Pango/GDK-Pixbuf/fontconfig/fonts). If PDF generation fails with a missing-library error, install the system packages for your OS.
-
-Typical Debian/Ubuntu packages:
-```bash
-sudo apt-get install -y libcairo2 libpango-1.0-0 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0 libffi8 shared-mime-info fonts-dejavu-core
-```
+## PDF generation dependencies
+PDFs are generated with ReportLab (pure Python) and bundled DejaVu Sans fonts (`app/fonts/`). No native Cairo/Pango libraries or system font packages are needed.
 
 ## Velixir deployment notes (recommended target)
 
@@ -80,7 +75,7 @@ This app is designed to run on [Velixir](https://velixir.net/) as a Python web a
 - **Single replica with volume:** an app with a volume runs as a single replica and deploys restart (brief downtime). This is fine for this app.
 - **Backups:** enable volume snapshots. Also use periodic manual DB/export backups (file-level DB snapshots can be inconsistent under write load; managed Postgres is the stronger option later).
 - **Port:** bind to `$PORT` (Procfile uses gunicorn with `${PORT:-8080}`).
-- **WeasyPrint on Velixir:** Velixir builds from source (no Dockerfile). Confirm the build/runtime image includes WeasyPrint’s native libs. If not, the safest fallback is to switch PDF generation to ReportLab.
+- **PDF on Velixir:** PDFs use ReportLab with bundled fonts, so Velixir builds from source need no extra system packages (no Cairo/Pango required).
 
 ### Environment variables (production)
 - `SECRET_KEY` = long random secret
